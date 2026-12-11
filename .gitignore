@@ -2,3 +2,6 @@ node_modules/
 .env
 serviceAccountKey.json
 test-cards/
+token.txt
+token2.txt
+*.backup-*

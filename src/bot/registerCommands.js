@@ -4,7 +4,10 @@ import { commands } from './commandRegistry.js';
 import { logger } from '../utils/logger.js';
 
 export async function registerCommands() {
-  const rest = new REST({ version: '10' }).setToken(env.discordToken);
+  // .trim() matters: the token comes from a secret that may carry a trailing
+  // newline, and a newline inside the Authorization header is rejected by
+  // Discord with "invalid Authorization header".
+  const rest = new REST({ version: '10' }).setToken(env.discordToken.trim());
   const body = commands.map((command) => command.data.toJSON());
 
   if (env.discordGuildId) {
