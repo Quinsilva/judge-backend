@@ -2,6 +2,7 @@ import express from 'express';
 import { firestore } from '../firebase/admin.js';
 import { requireAdminSession } from './adminAuth.js';
 import { getBotClient } from '../bot/botInstance.js';
+import { persistSubmissionMedia } from '../services/submissionMediaService.js';
 
 const router = express.Router();
 
@@ -73,6 +74,20 @@ router.post('/submissions/:submissionId/approve', requireAdminSession, async (re
     const memberLinkSnap = await memberLinkRef.get();
     const memberLinkData = memberLinkSnap.exists ? memberLinkSnap.data() : {};
 
+    // Re-host the Discord attachments in Firebase Storage before approving.
+    // Discord CDN links expire (~24h), so the public media wall would break.
+    // Fail closed: if the copy fails, leave the submission pending.
+    let media;
+    try {
+      media = await persistSubmissionMedia(guildId, submissionId, submission);
+    } catch (mediaError) {
+      console.error('Media re-host failed for submission', submissionId, mediaError);
+      return res.status(502).json({
+        error: 'Could not copy submission media to storage. Submission left pending.',
+        detail: mediaError.message
+      });
+    }
+
     const now = Date.now();
     const batch = firestore.batch();
 
@@ -87,7 +102,10 @@ router.post('/submissions/:submissionId/approve', requireAdminSession, async (re
           gems,
           coins,
           score
-        }
+        },
+        attachmentUrls: media.attachmentUrls,
+        attachmentMeta: media.attachmentMeta,
+        originalAttachmentUrls: media.originalAttachmentUrls
       },
       { merge: true }
     );
