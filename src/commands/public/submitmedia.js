@@ -25,11 +25,20 @@ export const data = new SlashCommandBuilder()
   );
 
 export async function execute(interaction) {
+  // --- TEMPORARY TIMING INSTRUMENTATION (remove once the timeout is diagnosed) ---
+  const t0 = Date.now();
+  const mark = (label) =>
+    console.log(`[TIMING] submitmedia ${label} +${Date.now() - t0}ms`);
+  mark('execute entered');
+  // -------------------------------------------------------------------------------
+
   const file = interaction.options.getAttachment('file', true);
   const caption = interaction.options.getString('caption') || '';
+  mark('options read');
 
   try {
     const ensuredRewards = await ensureRewardsConfig(interaction.guildId);
+    mark('ensureRewardsConfig done');
     const autoCreated = [];
 
     if (ensuredRewards.created) {
@@ -44,6 +53,8 @@ export async function execute(interaction) {
       .collection('config')
       .doc('rewards')
       .get();
+
+    mark('rewards config read');
 
     const config = configSnap.exists ? configSnap.data() : {};
     const submissionsEnabled = config.mediaSubmissionsEnabled !== false;
@@ -104,6 +115,7 @@ export async function execute(interaction) {
       },
       { merge: true }
     );
+    mark('firestore set done');
 
     await interaction.reply({
       ephemeral: true,
@@ -112,6 +124,7 @@ export async function execute(interaction) {
         ...autoCreated
       ].join('\n')
     });
+    mark('reply sent');
   } catch (error) {
     console.error('submitmedia failed', error);
 
